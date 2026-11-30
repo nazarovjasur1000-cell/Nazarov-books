@@ -4,10 +4,10 @@
 
 window.NB_CONFIG = {
   name: "Nazarov books",
-  telegram: "",                       // Telegram username, @ belgisiz. Masalan: "nazarov_books". Bo'sh bo'lsa buyurtma tugmasi ishlamaydi.
-  phone: "+998 90 000 00 00",
-  address: "Toshkent shahri (aniq manzil keyin yoziladi)",
-  hours: "Har kuni 09:00–20:00",
+  telegram: "Nazarov_J",                       // Telegram username, @ belgisiz. Bo'sh bo'lsa buyurtma tugmasi ishlamaydi.
+  phone: "",                          // telefon raqam, masalan: "+998 90 123 45 67". Bo'sh bo'lsa ko'rsatilmaydi.
+  address: "",
+  hours: "",
   deliveryFee: 10000,                 // so'm
   freeFrom: 199900,                   // shu summadan yuqori buyurtmada yetkazish bepul
   deliveryDays: "2-3 kun",
