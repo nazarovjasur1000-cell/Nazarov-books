@@ -32,3 +32,14 @@ Repo sozlamalarida **Settings → Pages → Deploy from a branch → main → / 
 ## Ma'lumotlar
 
 Hozirgi kitoblar, narxlar va tavsiflar namunaviy (demo). Haqiqiy ma'lumotlar bilan almashtiring.
+
+## Ilova sifatida o'rnatish (PWA)
+
+Sayt telefonga ilova kabi o'rnatiladi va internetsiz ham ochiladi (katalog, muqovalar, savatcha). Buyurtmani Telegram'da yuborish uchun internet kerak.
+
+- Android (Chrome): sayt pastidagi "Ilovani o'rnatish" tugmasi yoki brauzer menyusidan "Ilovani o'rnatish".
+- iPhone (Safari): Ulashish tugmasi → "Ilovalar ekraniga qo'shish". iPhone'da boshqa brauzerlar o'rnatishni qo'llamaydi.
+
+Fayllar: `manifest.webmanifest` (nom, ranglar, ikonlar), `sw.js` (offline), `icons/` (ikonlar), `netlify.toml` (Netlify sozlamalari).
+
+Muqovalarni yoki `data.js`dagi kitoblarni o'zgartirgach, `sw.js` ichidagi `VERSION` raqamini oshiring (masalan, `v2`), shunda telefonlarda yangilanadi. Muqovalar soni 50 tadan oshsa, `sw.js`dagi `length: 50` ni ham yangilang.

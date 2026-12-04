@@ -6,6 +6,12 @@
 <title>Nazarov books</title>
 <meta name="description" content="Nazarov books: Toshkent bo'ylab yetkazib beriladigan onlayn kitob do'koni. O'zbek va jahon adabiyoti, o'quv va bilim kitoblari.">
 <meta name="theme-color" content="#101A2C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nazarov books">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta property="og:title" content="Nazarov books">
 <meta property="og:description" content="Toshkent bo'ylab yetkazib beriladigan onlayn kitob do'koni.">
 <meta property="og:type" content="website">
@@ -389,7 +395,7 @@ footer a { color: var(--fg); }
 
   function renderFoot() {
     var c = contactList().map(function (x) { return x[0] + ": " + x[1]; }).join(" · ");
-    document.getElementById("foot").innerHTML = "<span>" + esc(NAME) + "</span><span>" + c + "</span>";
+    document.getElementById("foot").innerHTML = "<span>" + esc(NAME) + "</span><span>" + c + "</span><span id=\"install\"></span>";
     if (CFG.sample) document.getElementById("sample-note").hidden = false;
   }
 
@@ -477,6 +483,30 @@ footer a { color: var(--fg); }
   window.addEventListener("hashchange", function () { render(); window.scrollTo(0, 0); });
   renderFoot();
   render();
+})();
+</script>
+<script>
+(function () {
+  var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  }
+  function slot() { return document.getElementById("install"); }
+  var deferred = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault(); deferred = e;
+    var s = slot(); if (!s || standalone) return;
+    s.innerHTML = '<button class="btn ghost small" type="button" id="install-btn">Ilovani o\'rnatish</button>';
+    document.getElementById("install-btn").addEventListener("click", function () {
+      if (!deferred) return;
+      deferred.prompt();
+      deferred.userChoice.then(function () {}, function () {}).then(function () { deferred = null; var x = slot(); if (x) x.innerHTML = ""; });
+    });
+  });
+  window.addEventListener("appinstalled", function () { var x = slot(); if (x) x.innerHTML = ""; });
+  var ua = navigator.userAgent || "";
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (ios && !standalone) { var s = slot(); if (s) s.textContent = "iPhone: Safari'da Ulashish \u2192 \u00abIlovalar ekraniga qo'shish\u00bb"; }
 })();
 </script>
 </body>
