@@ -204,6 +204,12 @@ button.cart-link svg { width: 16px; height: 16px; flex: none; color: var(--accen
 .sheet .note { margin: 0; font-size: 13px; color: var(--muted); }
 .sheet .warn { margin: 0; font-size: 14px; color: var(--warm); background: var(--warm-soft); padding: 10px 12px; border-radius: 8px; }
 @media (min-width: 600px) { .sheet-back { align-items: center; padding: 16px; } .sheet { border-radius: 16px; } }
+.gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; margin-top: 10px; }
+.gal-grid figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gal-grid a { display: block; border-radius: 8px; overflow: hidden; background: var(--surface); aspect-ratio: 1; }
+.gal-grid img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .18s ease; }
+.gal-grid a:hover img { transform: scale(1.04); }
+.gal-grid figcaption { font-size: 12.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 760px) {
   .book { grid-template-columns: 1fr; gap: 24px; }
   .cart-layout { grid-template-columns: 1fr; }
@@ -222,6 +228,7 @@ button.cart-link svg { width: 16px; height: 16px; flex: none; color: var(--accen
       <a href="#katalog" data-nav="katalog">Katalog</a>
       <a href="#yetkazish" data-nav="yetkazish">Yetkazib berish</a>
       <a href="#haqimizda" data-nav="haqimizda">Biz haqimizda</a>
+      <a href="#galereya" data-nav="galereya">Galereya</a>
     </nav>
     <div class="search"><input id="search" type="search" placeholder="Kitob yoki muallif qidiring" aria-label="Qidiruv" autocomplete="off"></div>
     <a class="cart-link" href="#savatcha" aria-label="Savatcha">Savatcha <span class="badge num" id="cart-count">0</span></a>
@@ -391,7 +398,48 @@ button.cart-link svg { width: 16px; height: 16px; flex: none; color: var(--accen
       "<h2>To'lov</h2><p>Onlayn to'lov hozircha yo'q. To'lov usuli buyurtmani tasdiqlashda Telegram'da kelishiladi.</p></div>";
   }
 
-  var TITLES = { katalog: "", savatcha: "Savatcha", tasdiq: "Buyurtma", yetkazish: "Yetkazib berish", haqimizda: "Biz haqimizda" };
+  /* Galereya: JSONPlaceholder /photos ma'lumotlari, albom bo'yicha internetdan yuklanadi */
+  var GAL_API = "https://jsonplaceholder.typicode.com/photos";
+  var GAL_ALBUMS = 100;
+  var gal = { album: 1, cache: {} };
+
+  function viewGallery() {
+    var opts = "";
+    for (var i = 1; i <= GAL_ALBUMS; i++) opts += '<option value="' + i + '"' + (gal.album === i ? " selected" : "") + ">Albom " + i + "</option>";
+    return '<div class="page-head"><div><h1>Galereya</h1><p>JSONPlaceholder\'dan olingan namunaviy rasmlar, albomlarga bo\'lingan. Rasmlar internetdan yuklanadi.</p></div></div>' +
+      '<div class="toolbar"><div class="btn-row"><button class="btn ghost small" data-album="prev">← Oldingi</button><button class="btn ghost small" data-album="next">Keyingi →</button></div>' +
+      '<label class="sort">Albom <select id="gal-album">' + opts + '</select></label></div><div id="gal-body"></div>';
+  }
+  function galBody(html) { var el = document.getElementById("gal-body"); if (el) el.innerHTML = html; }
+  function showGallery(list) {
+    var items = list.filter(function (p) { return p && /^https:\/\//.test(String(p.url)); });
+    galBody('<p class="small-note">' + items.length + " ta rasm</p><div class=\"gal-grid\">" + items.map(function (p) {
+      return '<figure><a href="' + esc(p.url) + '" target="_blank" rel="noopener"><img src="' + esc(p.url) + '" width="600" height="600" loading="lazy" alt="' + esc(p.title) + '"></a><figcaption>' + esc(p.title) + "</figcaption></figure>";
+    }).join("") + "</div>");
+  }
+  function loadGallery() {
+    var n = gal.album;
+    if (gal.cache[n]) { showGallery(gal.cache[n]); return; }
+    galBody('<p class="small-note">Yuklanmoqda...</p>');
+    fetch(GAL_API + "?albumId=" + n).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (data) {
+      if (!Array.isArray(data)) throw new Error("format");
+      gal.cache[n] = data;
+      if (gal.album === n) showGallery(data);
+    }).catch(function () {
+      if (gal.album === n) galBody('<div class="empty"><h2>Rasmlar yuklanmadi</h2><p>Internetni tekshiring va qayta urinib ko\'ring.</p><button class="btn" data-gretry>Qayta urinish</button></div>');
+    });
+  }
+  document.addEventListener("change", function (e) { if (e.target.id === "gal-album") { gal.album = +e.target.value; loadGallery(); } });
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-album],[data-gretry]");
+    if (!t) return;
+    if (t.hasAttribute("data-gretry")) { loadGallery(); return; }
+    var d = t.getAttribute("data-album") === "next" ? 1 : -1;
+    gal.album = Math.min(GAL_ALBUMS, Math.max(1, gal.album + d));
+    render();
+  });
+
+  var TITLES = { katalog: "", savatcha: "Savatcha", tasdiq: "Buyurtma", yetkazish: "Yetkazib berish", haqimizda: "Biz haqimizda", galereya: "Galereya" };
 
   function render() {
     var h = location.hash.replace(/^#/, ""), html, t = "";
@@ -402,8 +450,10 @@ button.cart-link svg { width: 16px; height: 16px; flex: none; color: var(--accen
     else if (h === "tasdiq") { html = viewSend(); t = TITLES.tasdiq; }
     else if (h === "yetkazish") { html = viewDelivery(); t = TITLES.yetkazish; }
     else if (h === "haqimizda") { html = viewAbout(); t = TITLES.haqimizda; }
+    else if (h === "galereya") { html = viewGallery(); t = TITLES.galereya; }
     else html = viewCatalog();
     app.innerHTML = html;
+    if (h === "galereya") loadGallery();
     document.title = t ? t + " | " + NAME : NAME;
     document.getElementById("cart-count").textContent = count();
     var cur = h.indexOf("kitob-") === 0 || h === "" || h === "katalog" ? "katalog" : h;
