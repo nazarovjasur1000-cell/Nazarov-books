@@ -192,6 +192,18 @@ main { padding-top: 28px; min-height: 60vh; }
 footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
 footer a { color: var(--fg); }
 
+[hidden] { display: none !important; }
+button.cart-link { cursor: pointer; color: var(--fg); font-weight: 600; }
+button.cart-link svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.sheet-back { position: fixed; inset: 0; z-index: 40; background: rgba(5, 10, 20, .65); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 16px 16px 0 0; width: min(480px, 100%); max-height: 88vh; overflow: auto; padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sheet-head h2 { font-size: 1.25rem; }
+.sheet .steps { color: var(--fg); gap: 10px; }
+.sheet .steps svg { width: 18px; height: 18px; vertical-align: -3px; color: var(--accent); }
+.sheet .note { margin: 0; font-size: 13px; color: var(--muted); }
+.sheet .warn { margin: 0; font-size: 14px; color: var(--warm); background: var(--warm-soft); padding: 10px 12px; border-radius: 8px; }
+@media (min-width: 600px) { .sheet-back { align-items: center; padding: 16px; } .sheet { border-radius: 16px; } }
 @media (max-width: 760px) {
   .book { grid-template-columns: 1fr; gap: 24px; }
   .cart-layout { grid-template-columns: 1fr; }
@@ -213,11 +225,18 @@ footer a { color: var(--fg); }
     </nav>
     <div class="search"><input id="search" type="search" placeholder="Kitob yoki muallif qidiring" aria-label="Qidiruv" autocomplete="off"></div>
     <a class="cart-link" href="#savatcha" aria-label="Savatcha">Savatcha <span class="badge num" id="cart-count">0</span></a>
+    <button class="cart-link" type="button" id="install-open" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>Ilovani o'rnatish</button>
   </div>
 </header>
 
 <main class="wrap" id="app" tabindex="-1" aria-live="polite"></main>
 <footer class="wrap" id="foot"></footer>
+<div class="sheet-back" id="install-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="install-title">
+    <div class="sheet-head"><h2 id="install-title">Ilovani o'rnatish</h2><button type="button" class="link-btn" id="install-close">Yopish</button></div>
+    <div id="install-body"></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="data.js"></script>
@@ -395,7 +414,7 @@ footer a { color: var(--fg); }
 
   function renderFoot() {
     var c = contactList().map(function (x) { return x[0] + ": " + x[1]; }).join(" · ");
-    document.getElementById("foot").innerHTML = "<span>" + esc(NAME) + "</span><span>" + c + "</span><span id=\"install\"></span>";
+    document.getElementById("foot").innerHTML = "<span>" + esc(NAME) + "</span><span>" + c + "</span>";
     if (CFG.sample) document.getElementById("sample-note").hidden = false;
   }
 
@@ -491,22 +510,69 @@ footer a { color: var(--fg); }
   if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
     window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
   }
-  function slot() { return document.getElementById("install"); }
-  var deferred = null;
-  window.addEventListener("beforeinstallprompt", function (e) {
-    e.preventDefault(); deferred = e;
-    var s = slot(); if (!s || standalone) return;
-    s.innerHTML = '<button class="btn ghost small" type="button" id="install-btn">Ilovani o\'rnatish</button>';
-    document.getElementById("install-btn").addEventListener("click", function () {
-      if (!deferred) return;
-      deferred.prompt();
-      deferred.userChoice.then(function () {}, function () {}).then(function () { deferred = null; var x = slot(); if (x) x.innerHTML = ""; });
-    });
-  });
-  window.addEventListener("appinstalled", function () { var x = slot(); if (x) x.innerHTML = ""; });
+  var btn = document.getElementById("install-open");
+  var sheet = document.getElementById("install-sheet");
+  var body = document.getElementById("install-body");
+  var closeBtn = document.getElementById("install-close");
+  if (!btn || !sheet) return;
+
   var ua = navigator.userAgent || "";
   var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  if (ios && !standalone) { var s = slot(); if (s) s.textContent = "iPhone: Safari'da Ulashish \u2192 \u00abIlovalar ekraniga qo'shish\u00bb"; }
+  var iosSafari = ios && !/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|Telegram|Instagram|FBAN|FBAV/.test(ua);
+  var inApp = /Telegram|Instagram|FBAN|FBAV|Line\//.test(ua) || (/Android/.test(ua) && /; wv\)/.test(ua));
+  var android = /Android/.test(ua);
+  var deferred = null;
+  var shareIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+
+  function list(items) { return '<ol class="steps">' + items.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ol>"; }
+  function copyBtn() { return '<button type="button" class="btn ghost" id="install-copy">Havolani nusxalash</button>'; }
+
+  function content() {
+    if (ios && !iosSafari) {
+      return '<p class="warn">iPhone\'da ilovani faqat Safari orqali o\'rnatish mumkin. Bu sahifani Safari\'da oching.</p>' + copyBtn() +
+        list(["Havolani nusxalang.", "Safari\'ni oching va havolani manzil qatoriga qo\'ying.", "Shu yerga qaytib, «Ilovani o\'rnatish» tugmasini bosing."]);
+    }
+    if (ios) {
+      return list(["Safari pastidagi <b>Ulashish</b> tugmasini bosing " + shareIcon,
+        "Ro\'yxatni pastga suring va <b>«Ilovalar ekraniga qo\'shish»</b> ni tanlang.",
+        "Yuqoridagi <b>«Qo\'shish»</b> tugmasini bosing.",
+        "Bosh ekranda <b>Nazarov books</b> ikonkasi paydo bo\'ladi."]) +
+        '<p class="note">Ulashish tugmasi ko\'rinmasa, ekranning pastini bosib turing yoki sahifani pastga siljiting.</p>';
+    }
+    var head = inApp ? '<p class="warn">Siz Telegram yoki boshqa ilova ichidagi brauzerdasiz. O\'rnatish uchun sahifani Chrome\'da oching: o\'ng yuqoridagi menyu (⋮) → «Brauzerda ochish».</p>' + copyBtn() : "";
+    if (android) {
+      return head + list(["Chrome\'da yuqori o\'ng burchakdagi menyuni (⋮) oching.", "<b>«Ilovani o\'rnatish»</b> yoki <b>«Bosh ekranga qo\'shish»</b> ni tanlang.", "<b>«O\'rnatish»</b> tugmasini bosing.", "Ekranda <b>Nazarov books</b> ikonkasi paydo bo\'ladi."]);
+    }
+    return head + list(["Chrome yoki Edge manzil qatorining o\'ng chetidagi o\'rnatish belgisini bosing.", "Yoki menyu → <b>«Ilovani o\'rnatish»</b>.", "Telefonda ochsangiz, ilova bosh ekranga qo\'shiladi."]);
+  }
+
+  function openSheet() { body.innerHTML = content(); sheet.hidden = false; closeBtn.focus(); }
+  function closeSheet() { sheet.hidden = true; btn.focus(); }
+
+  if (!standalone) btn.hidden = false;
+
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; });
+  window.addEventListener("appinstalled", function () { btn.hidden = true; closeSheet(); });
+
+  btn.addEventListener("click", function () {
+    if (deferred) {
+      var d = deferred; deferred = null;
+      d.prompt();
+      d.userChoice.then(function (r) { if (r && r.outcome === "accepted") btn.hidden = true; }, function () {});
+      return;
+    }
+    openSheet();
+  });
+  closeBtn.addEventListener("click", closeSheet);
+  sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !sheet.hidden) closeSheet(); });
+  body.addEventListener("click", function (e) {
+    if (e.target && e.target.id === "install-copy") {
+      var url = location.href.split("#")[0], b = e.target;
+      try { navigator.clipboard.writeText(url).then(function () { b.textContent = "Nusxalandi"; }, function () { b.textContent = url; }); }
+      catch (err) { b.textContent = url; }
+    }
+  });
 })();
 </script>
 </body>

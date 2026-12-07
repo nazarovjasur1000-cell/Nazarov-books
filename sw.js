@@ -1,6 +1,6 @@
 /* Nazarov books service worker: offline ishlash uchun.
    Saytni yangilaganda (masalan, yangi muqovalar) VERSION raqamini oshiring. */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL = "nazarov-shell-" + VERSION;
 const RUNTIME = "nazarov-runtime-" + VERSION;
 
